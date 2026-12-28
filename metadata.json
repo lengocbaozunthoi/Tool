@@ -1,0 +1,8 @@
+{
+  "name": "DCLab Modular - Quản lý Phòng Tin học",
+  "description": "Khung chương trình Phần mềm Quản lý Phòng Tin học theo kiến trúc Modular Plugin, giao tiếp EventBus chuẩn ModuleEnvelope, lưu trữ SQLite/JSON và hỗ trợ sao lưu, rollback từng module.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

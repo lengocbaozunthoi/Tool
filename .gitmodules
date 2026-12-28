@@ -1,0 +1,3 @@
+[submodule "client-csharp"]
+	path = client-csharp
+	url = https://github.com/mouseover123/LapClient.git

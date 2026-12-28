@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --ribbon-height: 92px;
+  --ribbon-btn-max-w: 68px;
+  --ribbon-icon-size: 20px;
+  --ribbon-btn-font-size: 11px;
+  --ribbon-stacked-h: 28px;
+  --ui-scale: 1;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.ribbon-bar-adaptive {
+  min-height: var(--ribbon-height, 92px);
+  height: auto;
+}
+
+.ribbon-group-box {
+  padding: 4px 8px;
+}
+
+.ribbon-group-title {
+  height: 15px;
+  line-height: 15px;
+  font-size: 10px;
+}
+
+.ribbon-large-btn {
+  max-width: var(--ribbon-btn-max-w, 68px);
+  min-height: calc(var(--ribbon-icon-size, 20px) + var(--ribbon-btn-font-size, 11px) * 2.55 + 14px);
+  padding: 5px 3px;
+  font-size: var(--ribbon-btn-font-size, 11px);
+}
+
+.ribbon-large-label {
+  line-height: 1.2;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ribbon-large-icon {
+  width: var(--ribbon-icon-size, 20px);
+  height: var(--ribbon-icon-size, 20px);
+}
+
+.ribbon-stacked-btn {
+  min-height: var(--ribbon-stacked-h, 28px);
+  height: auto;
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+.workspace-ui-scaled {
+  zoom: var(--ui-scale, 1);
+}

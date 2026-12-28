@@ -1,0 +1,42 @@
+{
+  "id": "seating-map",
+  "name": "Sơ đồ phòng máy & Đồng bộ chỗ ngồi",
+  "shortName": "Sơ đồ phòng máy",
+  "description": "Module độc lập thuộc cụm class-management quản lý sơ đồ máy trạm (1–5 ghế/máy), gán chỗ ngồi kéo-thả hoặc học sinh tự chọn xác nhận chống trùng, điểm danh, nhận diện máy, đồng bộ hai chiều Máy chủ – Máy con và hỗ trợ Versions / Rollback.",
+  "version": "1.0.0",
+  "minCoreVersion": "1.0.0",
+  "dependencies": ["class-management", "gradebook-tt27", "network-connector"],
+  "permissions": [
+    "seating.edit",
+    "seating.assign",
+    "seating.self_select",
+    "seating.attendance",
+    "machine.rename",
+    "machine.identify",
+    "machine.lock"
+  ],
+  "entry": "ClassroomSeatingView",
+  "category": "classroom",
+  "channels": {
+    "publishes": [
+      "seat.assigned",
+      "seat.unassigned",
+      "seat.self_selection_requested",
+      "seat.self_selection_confirmed",
+      "attendance.updated",
+      "machine.identified",
+      "machine.renamed",
+      "machine.lock_changed"
+    ],
+    "subscribes": [
+      "gradebook.roster_updated",
+      "gradebook.updated",
+      "classroom.active_changed",
+      "ACTIVE_CLASS_CHANGED",
+      "CAMPUS_CHANGED",
+      "CLIENT_SELF_SELECT_CONFIRM",
+      "QUICK_CONTROL_EXECUTED",
+      "CORE_ROLLBACK_COMPLETED"
+    ]
+  }
+}

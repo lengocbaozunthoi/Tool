@@ -1,0 +1,16 @@
+{
+  "id": "classroom-seating",
+  "name": "Phân hiệu, Lớp đang học & Sơ đồ phòng máy",
+  "shortName": "Sơ đồ & Phân hiệu",
+  "description": "Quản lý phân hiệu, cô lập máy theo phân hiệu, chọn lớp đang học và sắp xếp 1–5 ghế ngồi trên từng máy trạm.",
+  "version": "1.0.0",
+  "minCoreVersion": "1.0.0",
+  "dependencies": [],
+  "permissions": ["campus.manage", "seating.assign"],
+  "entry": "ClassroomSeatingView",
+  "category": "classroom",
+  "channels": {
+    "publishes": ["CAMPUS_CHANGED", "ACTIVE_CLASS_CHANGED", "SEAT_ASSIGNMENT_UPDATED"],
+    "subscribes": ["SEAT_SELECTED_BY_STUDENT"]
+  }
+}

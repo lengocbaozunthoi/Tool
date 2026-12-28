@@ -1,0 +1,16 @@
+{
+  "id": "interactive-lesson",
+  "name": "Bài giảng tương tác",
+  "shortName": "Bài giảng tương tác",
+  "description": "Tạo hoặc nhập bài trình chiếu theo lớp/môn/tuần, gắn câu hỏi tương tác trên slide, chiếu đồng bộ tới máy học sinh, thống kê đáp án, cảm xúc và vinh danh top 3.",
+  "version": "1.0.0",
+  "minCoreVersion": "1.0.0",
+  "dependencies": ["classroom-seating"],
+  "permissions": ["lesson.present"],
+  "entry": "InteractiveLessonView",
+  "category": "teaching",
+  "channels": {
+    "publishes": ["LESSON_SLIDE_SYNC", "LESSON_STOPPED", "LEARNING_RESULT_SUBMITTED"],
+    "subscribes": ["STUDENT_SLIDE_ANSWER", "STUDENT_REACTION"]
+  }
+}

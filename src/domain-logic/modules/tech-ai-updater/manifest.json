@@ -1,0 +1,16 @@
+{
+  "id": "tech-ai-updater",
+  "name": "Kỹ thuật viên AI, Cài đặt & Cập nhật Module",
+  "shortName": "Kỹ thuật & Cập nhật",
+  "description": "Kiểm tra phần cứng/LAN/Internet, cài/gỡ ứng dụng, sổ sửa chữa & quản lý phòng máy, cấu hình/AI/sao lưu và cập nhật module từ File/GitHub/Prompt kèm Versions & Rollback.",
+  "version": "1.0.0",
+  "minCoreVersion": "1.0.0",
+  "dependencies": [],
+  "permissions": ["system.diagnose", "software.deploy", "module.upgrade", "backup.restore"],
+  "entry": "TechAiUpdaterView",
+  "category": "system",
+  "channels": {
+    "publishes": ["SYSTEM_DIAGNOSTIC_RUN", "MODULE_UPGRADED", "SOFTWARE_DEPLOYED"],
+    "subscribes": ["MODULE_STATUS_CHANGED", "CORE_ROLLBACK_COMPLETED"]
+  }
+}

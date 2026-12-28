@@ -1,0 +1,1 @@
+-- Kết quả trò chơi và công cụ học tập ghi nhận vào learning_results qua BaseGameModule.

@@ -1,0 +1,16 @@
+{
+  "id": "activities-hub",
+  "name": "Game học tập, Công cụ học tập & Học liệu ngoài",
+  "shortName": "Game & Học liệu",
+  "description": "Khung chứa sub-module trò chơi & công cụ kế thừa BaseGameModule / BaseLearningTool (sẵn khung Trò chơi ghép hình), nhúng Canva/Quizizz/HTML, dừng khẩn cấp và gửi điểm về Sổ điểm TT27.",
+  "version": "1.0.0",
+  "minCoreVersion": "1.0.0",
+  "dependencies": ["gradebook-tt27"],
+  "permissions": ["activities.launch", "activities.emergency_stop"],
+  "entry": "ActivitiesHubView",
+  "category": "teaching",
+  "channels": {
+    "publishes": ["ACTIVITY_LAUNCHED", "EMERGENCY_STOP_ACTIVITY", "LEARNING_RESULT_SUBMITTED"],
+    "subscribes": ["STUDENT_ACTIVITY_SCORE"]
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "id": "class-management",
+  "name": "Quản lý lớp học (Module chính)",
+  "shortName": "Quản lý lớp (Khung)",
+  "description": "Bộ vỏ khung module chính quản lý lớp học: tích hợp 8 thao tác điều khiển nhanh và 5 module con tách lớp logic/UI.",
+  "version": "1.2.0",
+  "minCoreVersion": "1.0.0",
+  "dependencies": [],
+  "permissions": [
+    "campus.manage",
+    "class.roster.push",
+    "seating.assign",
+    "lab.monitor",
+    "lab.quick_control",
+    "broadcast.stream",
+    "phone.call"
+  ],
+  "entry": "ClassManagementShell",
+  "category": "classroom",
+  "subModules": [
+    {
+      "id": "campus-class",
+      "name": "Phân hiệu & Lớp đang học",
+      "description": "Quản lý phân hiệu, cô lập máy theo phân hiệu, chọn lớp đang học và đẩy hồ sơ lớp xuống máy con."
+    },
+    {
+      "id": "seating-map",
+      "name": "Sơ đồ phòng máy",
+      "description": "Lưới máy 1–5 ghế/máy, đồng bộ tên máy, giáo viên kéo thả xếp chỗ hoặc học sinh tự chọn & xác nhận từ máy con."
+    },
+    {
+      "id": "class-monitor",
+      "name": "Quản lý lớp",
+      "description": "Giám sát trạng thái bật/tắt, cập nhật ảnh màn hình định kỳ, hỗ trợ và menu chuột phải theo nhóm."
+    },
+    {
+      "id": "screen-broadcast",
+      "name": "Trình chiếu",
+      "description": "Chiếu màn hình giáo viên hoặc 1 máy học sinh sang các máy chọn/toàn phòng với chế độ dọn ứng dụng."
+    },
+    {
+      "id": "phone-call",
+      "name": "Điện thoại",
+      "description": "Trao đổi thoại và gọi hỗ trợ nhanh hai chiều giữa giáo viên và máy trạm học sinh."
+    }
+  ],
+  "builtInQuickControls": [
+    "lock_screen",
+    "black_screen",
+    "lock_input",
+    "toggle_internet",
+    "toggle_mute",
+    "quick_launch",
+    "cleanup_apps",
+    "refresh_state"
+  ],
+  "eventsEmitted": [
+    "CLASS_MGMT_CONTEXT_CHANGED",
+    "CLASS_MGMT_ROSTER_PUSHED",
+    "CLASS_MGMT_SEAT_UPDATED",
+    "CLASS_MGMT_QUICK_CONTROL_EXECUTED",
+    "CLASS_MGMT_MONITOR_REFRESHED",
+    "CLASS_MGMT_BROADCAST_CHANGED",
+    "CLASS_MGMT_PHONE_CALL_CHANGED",
+    "seat.assigned",
+    "seat.unassigned",
+    "seat.self_selection_requested",
+    "seat.self_selection_confirmed",
+    "attendance.updated",
+    "machine.identified",
+    "machine.renamed"
+  ],
+  "eventsSubscribed": [
+    "STUDENT_SEAT_SELF_SELECTED",
+    "STUDENT_HELP_REQUESTED",
+    "STUDENT_PHONE_RING_RECEIVED",
+    "CORE_CAMPUS_ISOLATION_UPDATED",
+    "gradebook.roster_updated",
+    "gradebook.updated",
+    "classroom.active_changed",
+    "CLIENT_SELF_SELECT_CONFIRM"
+  ],
+  "channels": {
+    "publishes": [
+      "CLASS_MGMT_CONTEXT_CHANGED",
+      "CLASS_MGMT_ROSTER_PUSHED",
+      "CLASS_MGMT_SEAT_UPDATED",
+      "CLASS_MGMT_QUICK_CONTROL_EXECUTED",
+      "CLASS_MGMT_MONITOR_REFRESHED",
+      "CLASS_MGMT_BROADCAST_CHANGED",
+      "CLASS_MGMT_PHONE_CALL_CHANGED",
+      "seat.assigned",
+      "seat.unassigned",
+      "seat.self_selection_requested",
+      "seat.self_selection_confirmed",
+      "attendance.updated",
+      "machine.identified",
+      "machine.renamed"
+    ],
+    "subscribes": [
+      "STUDENT_SEAT_SELF_SELECTED",
+      "STUDENT_HELP_REQUESTED",
+      "STUDENT_PHONE_RING_RECEIVED",
+      "CORE_CAMPUS_ISOLATION_UPDATED",
+      "gradebook.roster_updated",
+      "gradebook.updated",
+      "classroom.active_changed",
+      "CLIENT_SELF_SELECT_CONFIRM"
+    ]
+  }
+}

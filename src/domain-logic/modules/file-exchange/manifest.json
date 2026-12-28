@@ -1,0 +1,16 @@
+{
+  "id": "file-exchange",
+  "name": "Truyền tệp, Thu bài & Lưu trữ bài đã nộp",
+  "shortName": "Truyền tệp & Thu bài",
+  "description": "Duyệt thư mục hai chiều, gửi tệp/thư mục kèm thư mục con & mở ngay, thu bài theo lượt (Tên máy - Tên học sinh, giải nén .zip, xóa bài cũ) và lưu trữ theo năm/kỳ/lớp/học sinh.",
+  "version": "1.0.0",
+  "minCoreVersion": "1.0.0",
+  "dependencies": ["classroom-seating"],
+  "permissions": ["files.send", "files.collect", "files.archive"],
+  "entry": "FileExchangeView",
+  "category": "teaching",
+  "channels": {
+    "publishes": ["FILES_SENT_TO_STUDENTS", "ASSIGNMENTS_COLLECTED"],
+    "subscribes": ["STUDENT_FILE_SUBMITTED"]
+  }
+}

@@ -1,0 +1,1 @@
+-- Kết quả bài kiểm tra được chuẩn hóa và đẩy vào bảng learning_results.

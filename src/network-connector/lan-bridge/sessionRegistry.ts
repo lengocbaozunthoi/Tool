@@ -1,0 +1,597 @@
+import {
+  CAPTURE_COMPAT_COMMANDS,
+  CaptureCompatCommand,
+  isPlaceholderCampusId,
+  normalizeUiMode,
+  StudentAgentUiMode,
+} from './protocol';
+
+export type LanClientConnectionStatus = 'online' | 'offline';
+
+export interface LanClientSession {
+  clientId: string;
+  sessionId?: string;
+  machineName: string;
+  previousMachineNames: string[];
+  ipAddress: string;
+  agentVersion?: string;
+  campusId?: string;
+  campusAssignedBy?: 'client' | 'default' | 'teacher';
+  classId?: string;
+  seatId?: string;
+  studentId?: string;
+  status: LanClientConnectionStatus;
+  connectedAt: string;
+  lastSeenAt: string;
+  lastHeartbeatAt: number;
+  lastOfflineAt?: string;
+  reconnectCount: number;
+  packetsIn: number;
+  packetsOut: number;
+  uiMode: StudentAgentUiMode;
+  hiddenByAgent: boolean;
+  hideReason?: string;
+  lastUiSyncAt?: string;
+  lastUiPrefsUpdatedAt?: string;
+  uiPrefs: Record<string, unknown>;
+  supportedCommands?: string[];
+  unsupportedCommands?: string[];
+  framesRxCount?: number;
+  bytesRx?: number;
+  lastFrameAt?: string;
+  lastError?: {
+    errorCode?: string;
+    reason: string;
+    suggestedFix?: string;
+    at: string;
+  };
+}
+
+export interface SessionRegistryOptions {
+  /** Chu kỳ heartbeat mong đợi từ máy con (mặc định 2000ms) */
+  heartbeatIntervalMs?: number;
+  /** Ngưỡng quá hạn trước khi tự động đánh dấu offline (mặc định 6000ms = 3 chu kỳ heartbeat) */
+  offlineTimeoutMs?: number;
+}
+
+export interface UpsertSessionResult {
+  session: LanClientSession;
+  isNew: boolean;
+  reconnected: boolean;
+  machineNameChanged: boolean;
+  previousMachineName?: string;
+  ipChanged: boolean;
+  previousIpAddress?: string;
+}
+
+/**
+ * Sổ đăng ký phiên kết nối LAN định danh theo `clientId` cố định.
+ * - Đổi `machineName` chỉ cập nhật metadata, tuyệt đối không làm đứt hoặc tạo phiên mới.
+ * - Theo dõi `lastHeartbeatAt` để tự động chuyển `offline` khi quá ngưỡng timeout.
+ */
+export class LanSessionRegistry {
+  private readonly sessions = new Map<string, LanClientSession>();
+  readonly heartbeatIntervalMs: number;
+  readonly offlineTimeoutMs: number;
+
+  constructor(options?: SessionRegistryOptions) {
+    this.heartbeatIntervalMs = Math.max(500, options?.heartbeatIntervalMs ?? 2000);
+    this.offlineTimeoutMs = Math.max(
+      this.heartbeatIntervalMs * 2,
+      options?.offlineTimeoutMs ?? this.heartbeatIntervalMs * 3
+    );
+  }
+
+  upsertOnMessage(params: {
+    clientId: string;
+    ipAddress: string;
+    machineName?: string;
+    sessionId?: string;
+    campusId?: string;
+    defaultCampusId?: string;
+    classId?: string;
+    defaultClassId?: string;
+    defaultSessionId?: string;
+    seatId?: string;
+    studentId?: string;
+    agentVersion?: string;
+    isHeartbeat?: boolean;
+    nowMs?: number;
+  }): UpsertSessionResult {
+    const nowMs = params.nowMs ?? Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const existing = this.get(params.clientId);
+
+    const fallbackCampusId = params.defaultCampusId?.trim() || undefined;
+    const rawIncomingCampusId = params.campusId?.trim() || undefined;
+    const incomingCampusId =
+      rawIncomingCampusId && !isPlaceholderCampusId(rawIncomingCampusId, fallbackCampusId)
+        ? rawIncomingCampusId
+        : undefined;
+    const incomingClassId = params.classId?.trim() || undefined;
+    const fallbackClassId = params.defaultClassId?.trim() || undefined;
+    const rawIncomingSessionId = params.sessionId?.trim() || undefined;
+    const fallbackSessionId = params.defaultSessionId?.trim() || undefined;
+    const isRealSessionId = (id?: string) =>
+      Boolean(id && id.toLowerCase() !== 'default' && id.toLowerCase() !== 'ses-demo');
+
+    if (!existing) {
+      const resolvedCampusId = incomingCampusId ?? fallbackCampusId;
+      const useActiveClass =
+        Boolean(fallbackClassId) && (!fallbackCampusId || resolvedCampusId === fallbackCampusId);
+      const created: LanClientSession = {
+        clientId: params.clientId,
+        sessionId: isRealSessionId(rawIncomingSessionId)
+          ? rawIncomingSessionId
+          : isRealSessionId(fallbackSessionId)
+          ? fallbackSessionId
+          : rawIncomingSessionId ?? fallbackSessionId,
+        machineName: params.machineName?.trim() || params.clientId,
+        previousMachineNames: [],
+        ipAddress: params.ipAddress,
+        agentVersion: params.agentVersion,
+        campusId: resolvedCampusId,
+        campusAssignedBy: incomingCampusId
+          ? 'client'
+          : resolvedCampusId
+          ? 'default'
+          : undefined,
+        classId: useActiveClass ? fallbackClassId : (incomingClassId ?? fallbackClassId),
+        seatId: params.seatId,
+        studentId: params.studentId,
+        status: 'online',
+        connectedAt: nowIso,
+        lastSeenAt: nowIso,
+        lastHeartbeatAt: nowMs,
+        reconnectCount: 0,
+        packetsIn: 1,
+        packetsOut: 0,
+        uiMode: 'top_bar',
+        hiddenByAgent: false,
+        uiPrefs: {},
+        supportedCommands: [],
+        unsupportedCommands: [],
+      };
+      this.sessions.set(params.clientId, created);
+      return {
+        session: created,
+        isNew: true,
+        reconnected: false,
+        machineNameChanged: false,
+        ipChanged: false,
+      };
+    }
+
+    const wasOffline = existing.status === 'offline';
+    let machineNameChanged = false;
+    let previousMachineName: string | undefined;
+    let ipChanged = false;
+    let previousIpAddress: string | undefined;
+
+    if (
+      params.machineName &&
+      params.machineName.trim().length > 0 &&
+      params.machineName.trim() !== existing.machineName
+    ) {
+      previousMachineName = existing.machineName;
+      if (!existing.previousMachineNames.includes(existing.machineName)) {
+        existing.previousMachineNames = [
+          existing.machineName,
+          ...existing.previousMachineNames,
+        ].slice(0, 10);
+      }
+      existing.machineName = params.machineName.trim();
+      machineNameChanged = true;
+    }
+
+    const incomingIp = params.ipAddress?.trim();
+    if (
+      incomingIp &&
+      incomingIp !== 'unknown' &&
+      existing.ipAddress &&
+      existing.ipAddress !== 'unknown' &&
+      incomingIp !== existing.ipAddress
+    ) {
+      ipChanged = true;
+      previousIpAddress = existing.ipAddress;
+    }
+    existing.ipAddress = incomingIp || existing.ipAddress;
+    if (isRealSessionId(rawIncomingSessionId)) {
+      existing.sessionId = rawIncomingSessionId;
+    } else if (!isRealSessionId(existing.sessionId) && isRealSessionId(fallbackSessionId)) {
+      existing.sessionId = fallbackSessionId;
+    } else if (!existing.sessionId && (rawIncomingSessionId || fallbackSessionId)) {
+      existing.sessionId = rawIncomingSessionId ?? fallbackSessionId;
+    }
+    if (existing.campusAssignedBy !== 'teacher') {
+      if (incomingCampusId && !params.isHeartbeat) {
+        existing.campusId = incomingCampusId;
+        existing.campusAssignedBy = 'client';
+      } else if (
+        fallbackCampusId &&
+        (!existing.campusId ||
+          existing.campusAssignedBy === 'default' ||
+          isPlaceholderCampusId(existing.campusId, fallbackCampusId))
+      ) {
+        existing.campusId = fallbackCampusId;
+        existing.campusAssignedBy = 'default';
+      }
+    }
+    // Ngữ cảnh lớp đang dạy trên máy chủ (fallbackClassId) luôn ưu tiên để heartbeat cũ không kéo lùi classId
+    if (
+      fallbackClassId &&
+      (!fallbackCampusId ||
+        !existing.campusId ||
+        existing.campusId === fallbackCampusId ||
+        existing.campusAssignedBy !== 'teacher')
+    ) {
+      existing.classId = fallbackClassId;
+    } else if (!params.isHeartbeat && incomingClassId) {
+      existing.classId = incomingClassId;
+    } else if (!existing.classId && (incomingClassId || fallbackClassId)) {
+      existing.classId = incomingClassId ?? fallbackClassId;
+    }
+    if (params.seatId) existing.seatId = params.seatId;
+    if (params.studentId) existing.studentId = params.studentId;
+    if (params.agentVersion) existing.agentVersion = params.agentVersion;
+
+    existing.status = 'online';
+    existing.lastSeenAt = nowIso;
+    existing.lastHeartbeatAt = nowMs;
+    existing.packetsIn += 1;
+
+    if (wasOffline) {
+      existing.reconnectCount += 1;
+    }
+
+    return {
+      session: existing,
+      isNew: false,
+      reconnected: wasOffline,
+      machineNameChanged,
+      previousMachineName,
+      ipChanged,
+      previousIpAddress,
+    };
+  }
+
+  recordOutboundPacket(clientId: string): void {
+    const session = this.get(clientId);
+    if (session) {
+      session.packetsOut += 1;
+    }
+  }
+
+  recordScreenFrame(
+    clientId: string,
+    frameBytes: number,
+    lastFrameAt: string
+  ): LanClientSession | undefined {
+    const session = this.get(clientId);
+    if (!session) return undefined;
+    session.framesRxCount = (session.framesRxCount ?? 0) + 1;
+    session.bytesRx = (session.bytesRx ?? 0) + Math.max(0, frameBytes);
+    session.lastFrameAt = lastFrameAt;
+    session.lastSeenAt = lastFrameAt;
+    session.lastHeartbeatAt = Date.now();
+    session.status = 'online';
+    return session;
+  }
+
+  setSessionCampus(
+    clientId: string,
+    campusId: string,
+    classId?: string
+  ): LanClientSession | undefined {
+    const session = this.get(clientId);
+    if (!session) return undefined;
+    session.campusId = campusId.trim() || undefined;
+    session.campusAssignedBy = 'teacher';
+    if (classId !== undefined) {
+      session.classId = classId.trim() || undefined;
+    }
+    return session;
+  }
+
+  applyDefaultCampusToUnassigned(
+    defaultCampusId?: string,
+    defaultClassId?: string,
+    defaultSessionId?: string
+  ): LanClientSession[] {
+    const nextCampus = defaultCampusId?.trim();
+    const nextClass = defaultClassId?.trim();
+    const nextSession = defaultSessionId?.trim();
+    const hasRealSession =
+      Boolean(nextSession && nextSession.toLowerCase() !== 'default' && nextSession.toLowerCase() !== 'ses-demo');
+    if (!nextCampus && !nextClass) return [];
+    const updated: LanClientSession[] = [];
+    for (const session of this.sessions.values()) {
+      let changed = false;
+      if (session.campusAssignedBy !== 'teacher' && nextCampus) {
+        const shouldUpdateCampus =
+          !session.campusId ||
+          session.campusAssignedBy === 'default' ||
+          isPlaceholderCampusId(session.campusId, nextCampus);
+        if (shouldUpdateCampus && session.campusId !== nextCampus) {
+          session.campusId = nextCampus;
+          session.campusAssignedBy = 'default';
+          changed = true;
+        }
+      }
+      const inTargetCampus =
+        !nextCampus || !session.campusId || session.campusId === nextCampus || session.campusAssignedBy !== 'teacher';
+      if (nextClass && inTargetCampus && session.classId !== nextClass) {
+        session.classId = nextClass;
+        changed = true;
+      }
+      if (
+        hasRealSession &&
+        inTargetCampus &&
+        (!session.sessionId || session.sessionId.toLowerCase() === 'default')
+      ) {
+        session.sessionId = nextSession;
+        changed = true;
+      }
+      if (changed) {
+        updated.push(session);
+      }
+    }
+    return updated;
+  }
+
+  updateUiPrefs(clientId: string, prefs: Record<string, unknown>): LanClientSession | undefined {
+    const session = this.sessions.get(clientId);
+    if (!session) return undefined;
+    const nowIso = new Date().toISOString();
+    const nestedUiPrefs =
+      typeof prefs.uiPrefs === 'object' && prefs.uiPrefs !== null && !Array.isArray(prefs.uiPrefs)
+        ? (prefs.uiPrefs as Record<string, unknown>)
+        : typeof prefs.prefs === 'object' && prefs.prefs !== null && !Array.isArray(prefs.prefs)
+        ? (prefs.prefs as Record<string, unknown>)
+        : undefined;
+    const mergedPrefs: Record<string, unknown> = {
+      ...session.uiPrefs,
+      ...(nestedUiPrefs ?? {}),
+      ...prefs,
+    };
+    const rawMode =
+      prefs.uiMode ??
+      prefs.mode ??
+      nestedUiPrefs?.uiMode ??
+      nestedUiPrefs?.mode;
+    if (rawMode !== undefined) {
+      const nextMode = normalizeUiMode(rawMode, session.uiMode);
+      mergedPrefs.uiMode = nextMode;
+      session.uiMode = nextMode;
+      if (nextMode === 'hidden') {
+        session.hiddenByAgent = true;
+        if (typeof prefs.reason === 'string' && prefs.reason.trim()) {
+          session.hideReason = prefs.reason.trim();
+        }
+      } else {
+        session.hiddenByAgent = false;
+        session.hideReason = undefined;
+      }
+    }
+    session.uiPrefs = mergedPrefs;
+    session.lastUiPrefsUpdatedAt = nowIso;
+    return session;
+  }
+
+  markAgentHidden(clientId: string, reason?: string): LanClientSession | undefined {
+    const session = this.sessions.get(clientId);
+    if (!session) return undefined;
+    const nowIso = new Date().toISOString();
+    session.uiMode = 'hidden';
+    session.hiddenByAgent = true;
+    session.hideReason = reason?.trim() || 'Người dùng ẩn giao diện từ máy con';
+    session.lastUiPrefsUpdatedAt = nowIso;
+    return session;
+  }
+
+  setUiMode(clientId: string, uiMode: StudentAgentUiMode): LanClientSession | undefined {
+    const session = this.sessions.get(clientId);
+    if (!session) return undefined;
+    session.uiMode = uiMode;
+    session.lastUiSyncAt = new Date().toISOString();
+    if (uiMode !== 'hidden') {
+      session.hiddenByAgent = false;
+      session.hideReason = undefined;
+    }
+    return session;
+  }
+
+  updateSupportedCommands(
+    clientId: string,
+    commands: string[]
+  ): LanClientSession | undefined {
+    const session = this.sessions.get(clientId);
+    if (!session) return undefined;
+    const normalized = Array.from(
+      new Set(commands.map((c) => c.trim()).filter((c) => c.length > 0))
+    );
+    session.supportedCommands = normalized;
+    return session;
+  }
+
+  clearUnsupportedCommands(clientId: string): LanClientSession | undefined {
+    const session = this.sessions.get(clientId);
+    if (!session) return undefined;
+    session.unsupportedCommands = [];
+    return session;
+  }
+
+  markUnsupportedCommand(
+    clientId: string,
+    command: string
+  ): LanClientSession | undefined {
+    const session = this.sessions.get(clientId);
+    const trimmed = command.trim();
+    if (!session || !trimmed) return session;
+    const list = session.unsupportedCommands ?? [];
+    if (!list.includes(trimmed)) {
+      session.unsupportedCommands = [...list, trimmed];
+    }
+    return session;
+  }
+
+  resolveCaptureCommand(
+    clientId: string,
+    preferred: CaptureCompatCommand = 'capture.config'
+  ): CaptureCompatCommand {
+    const session = this.sessions.get(clientId);
+    if (!session) return preferred;
+    const supported = session.supportedCommands ?? [];
+    const unsupported = new Set(session.unsupportedCommands ?? []);
+
+    if (supported.length > 0) {
+      const supportedSet = new Set(supported);
+      if (supportedSet.has(preferred) && !unsupported.has(preferred)) {
+        return preferred;
+      }
+      for (const candidate of CAPTURE_COMPAT_COMMANDS) {
+        if (supportedSet.has(candidate) && !unsupported.has(candidate)) {
+          return candidate;
+        }
+      }
+    }
+
+    if (!unsupported.has(preferred)) return preferred;
+    for (const candidate of CAPTURE_COMPAT_COMMANDS) {
+      if (!unsupported.has(candidate)) {
+        return candidate;
+      }
+    }
+    return preferred;
+  }
+
+  recordClientError(
+    clientId: string,
+    error: { errorCode?: string; reason: string; suggestedFix?: string }
+  ): void {
+    const session = this.sessions.get(clientId);
+    if (session) {
+      session.lastError = {
+        ...error,
+        at: new Date().toISOString(),
+      };
+    }
+  }
+
+  markOffline(clientId: string, nowMs = Date.now()): LanClientSession | null {
+    const session = this.sessions.get(clientId);
+    if (!session || session.status === 'offline') {
+      return null;
+    }
+    session.status = 'offline';
+    session.lastOfflineAt = new Date(nowMs).toISOString();
+    return session;
+  }
+
+  /** Quét toàn bộ phiên đang `online` và đánh dấu `offline` nếu quá hạn heartbeat. */
+  sweepTimedOut(nowMs = Date.now()): LanClientSession[] {
+    const timedOut: LanClientSession[] = [];
+    for (const session of this.sessions.values()) {
+      if (
+        session.status === 'online' &&
+        nowMs - session.lastHeartbeatAt > this.offlineTimeoutMs
+      ) {
+        session.status = 'offline';
+        session.lastOfflineAt = new Date(nowMs).toISOString();
+        timedOut.push(session);
+      }
+    }
+    return timedOut;
+  }
+
+  get(clientId: string): LanClientSession | undefined {
+    const direct = this.sessions.get(clientId);
+    if (direct) return direct;
+    const lower = clientId.trim().toLowerCase();
+    if (!lower) return undefined;
+    for (const sess of this.sessions.values()) {
+      if (sess.clientId.toLowerCase() === lower) {
+        return sess;
+      }
+    }
+    return undefined;
+  }
+
+  getAll(): LanClientSession[] {
+    return Array.from(this.sessions.values()).map((s) => ({
+      ...s,
+      previousMachineNames: [...s.previousMachineNames],
+      uiPrefs: { ...s.uiPrefs },
+      supportedCommands: s.supportedCommands ? [...s.supportedCommands] : [],
+      unsupportedCommands: s.unsupportedCommands ? [...s.unsupportedCommands] : [],
+      lastError: s.lastError ? { ...s.lastError } : undefined,
+    }));
+  }
+
+  getOnlineCount(): number {
+    let count = 0;
+    for (const session of this.sessions.values()) {
+      if (session.status === 'online') count += 1;
+    }
+    return count;
+  }
+
+  getHiddenClientIds(onlineOnly = true): string[] {
+    const ids: string[] = [];
+    for (const session of this.sessions.values()) {
+      if (session.uiMode === 'hidden' && (!onlineOnly || session.status === 'online')) {
+        ids.push(session.clientId);
+      }
+    }
+    return ids;
+  }
+
+  resolveClientIdsByTargets(targets: string[] | undefined): string[] {
+    if (!targets || targets.length === 0 || targets.includes('*')) {
+      return Array.from(this.sessions.keys());
+    }
+    const matched: string[] = [];
+    const seen = new Set<string>();
+    const addMatch = (clientId: string) => {
+      if (!seen.has(clientId)) {
+        seen.add(clientId);
+        matched.push(clientId);
+      }
+    };
+
+    const nameOnlyTargets = new Set<string>();
+    for (const raw of targets) {
+      const trimmed = raw.trim();
+      if (!trimmed || trimmed === '*') continue;
+      // Ưu tiên khớp CHÍNH XÁC theo clientId (không gộp máy trùng IP 127.0.0.1 hay trùng machineName)
+      if (this.sessions.has(trimmed)) {
+        addMatch(trimmed);
+        continue;
+      }
+      const lower = trimmed.toLowerCase();
+      let foundByLowerId = false;
+      for (const session of this.sessions.values()) {
+        if (session.clientId.toLowerCase() === lower) {
+          addMatch(session.clientId);
+          foundByLowerId = true;
+        }
+      }
+      if (!foundByLowerId) {
+        nameOnlyTargets.add(lower);
+      }
+    }
+
+    if (nameOnlyTargets.size > 0) {
+      for (const session of this.sessions.values()) {
+        const nameMatch = nameOnlyTargets.has(session.machineName.toLowerCase());
+        const oldNameMatch = session.previousMachineNames.some((n) =>
+          nameOnlyTargets.has(n.toLowerCase())
+        );
+        if (nameMatch || oldNameMatch) {
+          addMatch(session.clientId);
+        }
+      }
+    }
+    return matched;
+  }
+}

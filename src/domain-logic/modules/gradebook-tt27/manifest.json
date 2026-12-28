@@ -1,0 +1,30 @@
+{
+  "id": "gradebook-tt27",
+  "name": "Danh sách lớp, Hồ sơ học bạ & Sổ điểm Thông tư 27",
+  "shortName": "Sổ điểm TT27",
+  "description": "Module độc lập quản lý danh sách lớp/học sinh, đồng bộ sơ đồ ghế, sổ điểm chi tiết (Thường xuyên, Game tương tác, Quá trình, Cuối kỳ), quy đổi mức đạt Thông tư 27/2020/TT-BGDĐT (T/H/C), khóa sổ, gợi ý nhận xét, xuất Excel (.xlsx) và sao lưu (.zip).",
+  "version": "2.0.0",
+  "minCoreVersion": "1.0.0",
+  "dependencies": ["classroom-seating"],
+  "permissions": ["gradebook.edit", "gradebook.lock", "gradebook.export"],
+  "entry": "GradebookView",
+  "category": "teaching",
+  "channels": {
+    "publishes": [
+      "gradebook.roster_updated",
+      "gradebook.updated",
+      "gradebook.lock_toggled",
+      "TT27_EVALUATION_UPDATED",
+      "STUDENT_TRANSFERRED"
+    ],
+    "subscribes": [
+      "classroom.active_changed",
+      "activity.score_submitted",
+      "exam.result_submitted",
+      "ACTIVE_CLASS_CHANGED",
+      "CAMPUS_CHANGED",
+      "LEARNING_RESULT_SUBMITTED",
+      "GRADEBOOK_LOCK_STATE_CHANGED"
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "screen-broadcast",
+  "name": "Phát màn hình / Trình chiếu luồng",
+  "shortName": "Phát màn hình",
+  "description": "Phát luồng màn hình máy chủ hoặc một máy học sinh tới các máy trạm được chọn, kèm tùy chọn nâng cao và chế độ dọn ứng dụng (Hỏi – Luôn dọn – Không dọn).",
+  "version": "1.0.0",
+  "minCoreVersion": "1.0.0",
+  "dependencies": ["lab-monitor-control"],
+  "permissions": ["screen.broadcast"],
+  "entry": "ScreenBroadcastView",
+  "category": "teaching",
+  "channels": {
+    "publishes": ["SCREEN_BROADCAST_STARTED", "SCREEN_BROADCAST_STOPPED"],
+    "subscribes": ["MACHINE_CONTROL_COMMAND"]
+  }
+}

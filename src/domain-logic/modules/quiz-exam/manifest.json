@@ -1,0 +1,16 @@
+{
+  "id": "quiz-exam",
+  "name": "Ngân hàng đề & Kiểm tra/Đánh giá 4 bước",
+  "shortName": "Kiểm tra 4 bước",
+  "description": "Phân cấp Môn -> Khối -> Lớp, tạo câu hỏi thủ công/AI/nhập Word/bình chọn nhanh, sinh đề theo ma trận & mã đề, mở phòng thi, chấm điểm và đẩy kết quả về Sổ điểm TT27.",
+  "version": "1.0.0",
+  "minCoreVersion": "1.0.0",
+  "dependencies": ["gradebook-tt27"],
+  "permissions": ["quiz.bank", "quiz.exam", "quiz.grade"],
+  "entry": "QuizExamView",
+  "category": "teaching",
+  "channels": {
+    "publishes": ["QUIZ_EXAM_STARTED", "QUIZ_EXAM_CLOSED", "LEARNING_RESULT_SUBMITTED"],
+    "subscribes": ["STUDENT_QUIZ_SUBMITTED"]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "lab-monitor-control",
+  "name": "Giám sát lưới máy, Điều khiển nhanh, Web/App & Trợ giúp",
+  "shortName": "Giám sát & Điều khiển",
+  "description": "Hiển thị trạng thái máy con theo thời gian thực, xem trước màn hình, khóa máy/phím/chuột, che màn, chặn Internet/Web/App, điều khiển nguồn và xử lý yêu cầu trợ giúp.",
+  "version": "1.0.0",
+  "minCoreVersion": "1.0.0",
+  "dependencies": ["classroom-seating"],
+  "permissions": ["machine.control", "network.filter", "help.resolve"],
+  "entry": "LabMonitorView",
+  "category": "classroom",
+  "channels": {
+    "publishes": ["MACHINE_CONTROL_COMMAND", "NETWORK_POLICY_UPDATED", "HELP_REQUEST_UPDATED"],
+    "subscribes": ["HELP_REQUEST_CREATED", "LEARNING_TOOL_EVENT"]
+  }
+}
